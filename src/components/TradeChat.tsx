@@ -1,11 +1,15 @@
 "use client";
 
+import { getQuote, type QuoteDisplay } from "@/app/actions/getQuote";
 import { parseIntent, type ParsedIntent } from "@/app/actions/parseIntent";
+import { QuoteCard } from "@/components/QuoteCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type ChatMessage =
   | { id: string; role: "user"; content: string }
-  | { id: string; role: "assistant"; intent: ParsedIntent };
+  | { id: string; role: "assistant"; intent: ParsedIntent }
+  | { id: string; role: "quote"; quote: QuoteDisplay }
+  | { id: string; role: "quote-error"; message: string };
 
 function formatIntent(intent: ParsedIntent): string {
   const lines = [`Action: ${intent.action}`];
@@ -22,15 +26,34 @@ function formatIntent(intent: ParsedIntent): string {
   return lines.join("\n");
 }
 
+function isSwapIntent(intent: ParsedIntent): intent is ParsedIntent & {
+  fromToken: string;
+  toToken: string;
+  amount: number;
+  amountToken: string;
+} {
+  return (
+    intent.action === "swap" &&
+    intent.fromToken !== null &&
+    intent.toToken !== null &&
+    intent.amount !== null &&
+    intent.amountToken !== null
+  );
+}
+
 type TradeChatProps = {
   isConnected: boolean;
 };
 
+type LoadingPhase = "parsing" | "quoting" | null;
+
 export function TradeChat({ isConnected }: TradeChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const loading = loadingPhase !== null;
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -38,7 +61,7 @@ export function TradeChat({ isConnected }: TradeChatProps) {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, loading, scrollToBottom]);
+  }, [messages, loadingPhase, scrollToBottom]);
 
   const sendMessage = useCallback(async () => {
     const trimmed = input.trim();
@@ -52,7 +75,7 @@ export function TradeChat({ isConnected }: TradeChatProps) {
 
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
-    setLoading(true);
+    setLoadingPhase("parsing");
 
     try {
       const intent = await parseIntent(trimmed);
@@ -62,6 +85,42 @@ export function TradeChat({ isConnected }: TradeChatProps) {
         intent,
       };
       setMessages((prev) => [...prev, assistantMessage]);
+
+      if (isSwapIntent(intent)) {
+        setLoadingPhase("quoting");
+
+        const quoteResult = await getQuote(
+          intent.fromToken,
+          intent.toToken,
+          intent.amount,
+          intent.amountToken,
+        );
+
+        if (quoteResult.ok) {
+          setMessages((prev) => [
+            ...prev,
+            { id: crypto.randomUUID(), role: "quote", quote: quoteResult.data },
+          ]);
+        } else if (quoteResult.type === "unsupported_token") {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              role: "quote-error",
+              message: `Sorry, I don't support ${quoteResult.token} yet. Try SOL, USDC, BONK, etc.`,
+            },
+          ]);
+        } else {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              role: "quote-error",
+              message: "Couldn't fetch a quote right now, try again.",
+            },
+          ]);
+        }
+      }
     } catch {
       const errorMessage: ChatMessage = {
         id: crypto.randomUUID(),
@@ -77,7 +136,7 @@ export function TradeChat({ isConnected }: TradeChatProps) {
       };
       setMessages((prev) => [...prev, errorMessage]);
     } finally {
-      setLoading(false);
+      setLoadingPhase(null);
     }
   }, [input, loading, isConnected]);
 
@@ -100,32 +159,54 @@ export function TradeChat({ isConnected }: TradeChatProps) {
             </p>
           )}
 
-          {messages.map((msg) =>
-            msg.role === "user" ? (
-              <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-br-md bg-zinc-700 px-4 py-2.5 text-sm text-zinc-50 sm:max-w-[75%]">
-                  {msg.content}
+          {messages.map((msg) => {
+            if (msg.role === "user") {
+              return (
+                <div key={msg.id} className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-zinc-700 px-4 py-2.5 text-sm text-zinc-50 sm:max-w-[75%]">
+                    {msg.content}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div key={msg.id} className="flex justify-start">
-                <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm text-zinc-300 sm:max-w-[75%]">
-                  <pre className="whitespace-pre-wrap font-sans leading-relaxed">
-                    {formatIntent(msg.intent)}
-                  </pre>
-                </div>
-              </div>
-            ),
-          )}
+              );
+            }
 
-          {loading && (
+            if (msg.role === "assistant") {
+              return (
+                <div key={msg.id} className="flex justify-start">
+                  <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm text-zinc-300 sm:max-w-[75%]">
+                    <pre className="whitespace-pre-wrap font-sans leading-relaxed">
+                      {formatIntent(msg.intent)}
+                    </pre>
+                  </div>
+                </div>
+              );
+            }
+
+            if (msg.role === "quote") {
+              return (
+                <div key={msg.id} className="flex justify-start">
+                  <QuoteCard quote={msg.quote} />
+                </div>
+              );
+            }
+
+            return (
+              <div key={msg.id} className="flex justify-start">
+                <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-amber-800/50 bg-amber-950/20 px-4 py-3 text-sm text-amber-200/90 sm:max-w-[75%]">
+                  {msg.message}
+                </div>
+              </div>
+            );
+          })}
+
+          {loadingPhase && (
             <div className="flex justify-start">
               <div className="rounded-2xl rounded-bl-md border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm text-zinc-500">
                 <span className="inline-flex items-center gap-2">
                   <span className="size-1.5 animate-pulse rounded-full bg-zinc-500" />
                   <span className="size-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:150ms]" />
                   <span className="size-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:300ms]" />
-                  Parsing...
+                  {loadingPhase === "parsing" ? "Parsing..." : "Fetching quote..."}
                 </span>
               </div>
             </div>
