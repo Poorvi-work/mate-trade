@@ -4,9 +4,11 @@ import type { QuoteDisplay } from "@/app/actions/getQuote";
 
 type QuoteCardProps = {
   quote: QuoteDisplay;
+  onConfirmSwap: () => void;
+  disabled?: boolean;
 };
 
-export function QuoteCard({ quote }: QuoteCardProps) {
+export function QuoteCard({ quote, onConfirmSwap, disabled }: QuoteCardProps) {
   return (
     <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-emerald-800/50 bg-emerald-950/30 px-4 py-4 text-sm sm:max-w-[75%]">
       <p className="mb-3 text-xs font-medium uppercase tracking-wide text-emerald-400/80">
@@ -39,8 +41,9 @@ export function QuoteCard({ quote }: QuoteCardProps) {
       <div className="mt-4 border-t border-emerald-800/30 pt-3">
         <button
           type="button"
-          title="Coming soon"
-          className="w-full cursor-not-allowed rounded-xl border border-zinc-700 bg-zinc-800/50 px-4 py-2.5 text-sm font-medium text-zinc-400"
+          onClick={onConfirmSwap}
+          disabled={disabled}
+          className="w-full rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Confirm Swap
         </button>

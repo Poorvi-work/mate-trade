@@ -6,12 +6,22 @@ import { getToken } from "@/lib/tokens";
 const JUPITER_QUOTE_URL = "https://lite-api.jup.ag/swap/v1/quote";
 const SLIPPAGE_BPS = 50;
 
+export type JupiterQuote = Record<string, unknown> & {
+  inAmount: string;
+  outAmount: string;
+  priceImpactPct: string;
+  routePlan?: JupiterRouteStep[];
+};
+
 export type QuoteDisplay = {
   inputAmount: string;
   outputAmount: string;
   route: string;
   priceImpact: string;
   slippage: string;
+  rawQuote: JupiterQuote;
+  inputToken: string;
+  inputAmountValue: number;
 };
 
 export type GetQuoteResult =
@@ -23,13 +33,6 @@ type JupiterRouteStep = {
   swapInfo?: {
     label?: string;
   };
-};
-
-type JupiterQuote = {
-  inAmount: string;
-  outAmount: string;
-  priceImpactPct: string;
-  routePlan?: JupiterRouteStep[];
 };
 
 function extractRoute(quote: JupiterQuote): string {
@@ -122,6 +125,8 @@ export async function getQuote(
     ? `${priceImpactValue.toFixed(2)}%`
     : "—";
 
+  const inputAmountValue = Number(quote.inAmount) / 10 ** from.decimals;
+
   return {
     ok: true,
     data: {
@@ -138,6 +143,9 @@ export async function getQuote(
       route: extractRoute(quote),
       priceImpact,
       slippage: "0.5%",
+      rawQuote: quote,
+      inputToken: from.symbol,
+      inputAmountValue,
     },
   };
 }
