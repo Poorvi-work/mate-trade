@@ -1,5 +1,6 @@
 "use client";
 
+import { TradeChat } from "@/components/TradeChat";
 import { useAppKitAccount } from "@reown/appkit/react";
 import {
   Connection,
@@ -51,9 +52,9 @@ export default function Home() {
   }, [address]);
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-6 py-24">
-      <div className="flex w-full max-w-md flex-col items-center gap-10 text-center">
-        <div className="space-y-3">
+    <main className="flex flex-1 flex-col items-center px-4 py-12 sm:px-6 sm:py-16">
+      <div className="flex w-full max-w-2xl flex-col items-center gap-8 sm:gap-10">
+        <div className="space-y-3 text-center">
           <h1 className="text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl">
             mate.trade
           </h1>
@@ -63,7 +64,7 @@ export default function Home() {
         <appkit-button />
 
         {isConnected && address && (
-          <div className="w-full space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/50 px-6 py-5">
+          <div className="w-full space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/50 px-6 py-5 text-center">
             <p className="font-mono text-sm text-zinc-300" title={address}>
               {truncateAddress(address)}
             </p>
@@ -76,6 +77,8 @@ export default function Home() {
             </p>
           </div>
         )}
+
+        <TradeChat isConnected={isConnected} />
       </div>
     </main>
   );
