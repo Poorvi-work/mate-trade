@@ -317,9 +317,9 @@ export function TradeChat({ isConnected }: TradeChatProps) {
 
   return (
     <>
-      <div className="flex w-full flex-col gap-4">
-        <div className="flex min-h-[280px] max-h-[50vh] flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/30 sm:min-h-[320px] sm:max-h-[420px]">
-          <div className="flex-1 space-y-3 overflow-y-auto p-4">
+      <div className="flex w-full max-w-full flex-col gap-4">
+        <div className="flex min-h-[280px] max-h-[50vh] w-full max-w-full flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/30 sm:min-h-[320px] sm:max-h-[420px]">
+          <div className="flex-1 space-y-3 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
             {messages.length === 0 && (
               <p className="py-8 text-center text-sm text-zinc-500">
                 {isConnected
@@ -353,14 +353,19 @@ export function TradeChat({ isConnected }: TradeChatProps) {
 
               if (msg.role === "quote") {
                 return (
-                  <div key={msg.id} className="flex justify-start">
-                    <QuoteCard
-                      quote={msg.quote}
-                      onConfirmSwap={() =>
-                        handleConfirmSwap(msg.id, msg.quote)
-                      }
-                      disabled={submittedSwaps.has(msg.id)}
-                    />
+                  <div
+                    key={msg.id}
+                    className="flex w-full min-w-0 max-w-full justify-start"
+                  >
+                    <div className="min-w-0 w-full max-w-full overflow-hidden break-words sm:max-w-[85%]">
+                      <QuoteCard
+                        quote={msg.quote}
+                        onConfirmSwap={() =>
+                          handleConfirmSwap(msg.id, msg.quote)
+                        }
+                        disabled={submittedSwaps.has(msg.id)}
+                      />
+                    </div>
                   </div>
                 );
               }
@@ -389,14 +394,18 @@ export function TradeChat({ isConnected }: TradeChatProps) {
             {loadingPhase && (
               <div className="flex justify-start">
                 <div className="rounded-2xl rounded-bl-md border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm text-zinc-500">
-                  <span className="inline-flex items-center gap-2">
-                    <span className="size-1.5 animate-pulse rounded-full bg-zinc-500" />
-                    <span className="size-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:150ms]" />
-                    <span className="size-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:300ms]" />
-                    {loadingPhase === "parsing"
-                      ? "Parsing..."
-                      : "Fetching quote..."}
-                  </span>
+                  {loadingPhase === "parsing" ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="size-1.5 animate-pulse rounded-full bg-zinc-500" />
+                      <span className="size-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:150ms]" />
+                      <span className="size-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:300ms]" />
+                      Parsing...
+                    </span>
+                  ) : (
+                    <span className="animate-pulse text-zinc-400">
+                      Looking for the best route...
+                    </span>
+                  )}
                 </div>
               </div>
             )}
@@ -404,13 +413,13 @@ export function TradeChat({ isConnected }: TradeChatProps) {
             <div ref={messagesEndRef} />
           </div>
 
-          <div className="border-t border-zinc-800 p-3">
+          <div className="border-t border-zinc-800 p-2 sm:p-3">
             {!isConnected && (
               <p className="mb-2 text-center text-xs text-zinc-500">
                 Connect your wallet to start trading
               </p>
             )}
-            <div className="flex gap-2">
+            <div className="flex w-full min-w-0 gap-2">
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -418,13 +427,13 @@ export function TradeChat({ isConnected }: TradeChatProps) {
                 disabled={!isConnected || loading}
                 placeholder="Describe your trade..."
                 rows={1}
-                className="flex-1 resize-none rounded-xl border border-zinc-700 bg-zinc-800/50 px-3 py-2.5 text-sm text-zinc-50 placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-w-0 w-full flex-1 resize-none rounded-xl border border-zinc-700 bg-zinc-800/50 px-3 py-2.5 text-sm text-zinc-50 placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
               <button
                 type="button"
                 onClick={() => void sendMessage()}
                 disabled={!isConnected || loading || !input.trim()}
-                className="shrink-0 rounded-xl bg-zinc-50 px-4 py-2.5 text-sm font-medium text-zinc-900 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+                className="shrink-0 rounded-xl bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-900 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
               >
                 Send
               </button>

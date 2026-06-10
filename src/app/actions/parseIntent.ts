@@ -1,5 +1,6 @@
 "use server";
 
+import { getToken } from "@/lib/tokens";
 import Anthropic from "@anthropic-ai/sdk";
 
 export type ParsedIntent = {
@@ -32,13 +33,12 @@ Rules:
 - If the message is not a trade request, set action to "unknown" and null for token/amount fields
 - reasoning should briefly explain your parsing`;
 
-const PARSE_FALLBACK: ParsedIntent = {
-  action: "unknown",
-  fromToken: null,
-  toToken: null,
-  amount: null,
-  amountToken: null,
-  reasoning: "Failed to parse your message. Please try again.",
+const UNSUPPORTED_TOKEN_SUGGESTIONS: Record<string, string> = {
+  USD: "USDC",
+  EUR: "USDC",
+  INR: "USDC",
+  ETH: "SOL",
+  BTC: "SOL",
 };
 
 function isParsedIntent(value: unknown): value is ParsedIntent {
@@ -67,6 +67,61 @@ function extractJsonFromResponse(text: string): string {
   return cleaned.slice(start, end + 1);
 }
 
+function findUnsupportedTokenHint(
+  message: string,
+  intent?: ParsedIntent,
+): { token: string; suggested: string } | null {
+  const candidates = [
+    intent?.fromToken,
+    intent?.toToken,
+    intent?.amountToken,
+  ].filter((token): token is string => Boolean(token));
+
+  for (const token of candidates) {
+    const upper = token.toUpperCase();
+    if (!getToken(upper) && UNSUPPORTED_TOKEN_SUGGESTIONS[upper]) {
+      return { token: upper, suggested: UNSUPPORTED_TOKEN_SUGGESTIONS[upper] };
+    }
+  }
+
+  const mappingKeys = Object.keys(UNSUPPORTED_TOKEN_SUGGESTIONS).sort(
+    (a, b) => b.length - a.length,
+  );
+
+  for (const token of mappingKeys) {
+    const regex = new RegExp(`\\b${token}\\b`, "i");
+    if (regex.test(message)) {
+      return { token, suggested: UNSUPPORTED_TOKEN_SUGGESTIONS[token] };
+    }
+  }
+
+  return null;
+}
+
+function buildUnknownIntent(
+  message: string,
+  intent?: Partial<ParsedIntent>,
+): ParsedIntent {
+  const base: ParsedIntent = {
+    action: "unknown",
+    fromToken: intent?.fromToken ?? null,
+    toToken: intent?.toToken ?? null,
+    amount: intent?.amount ?? null,
+    amountToken: intent?.amountToken ?? null,
+    reasoning: intent?.reasoning ?? "Failed to parse your message. Please try again.",
+  };
+
+  const hint = findUnsupportedTokenHint(message, base);
+  if (hint) {
+    return {
+      ...base,
+      reasoning: `I don't recognize ${hint.token} — did you mean ${hint.suggested}?`,
+    };
+  }
+
+  return base;
+}
+
 export async function parseIntent(message: string): Promise<ParsedIntent> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
@@ -84,7 +139,7 @@ export async function parseIntent(message: string): Promise<ParsedIntent> {
 
   const textBlock = response.content.find((block) => block.type === "text");
   if (!textBlock || textBlock.type !== "text") {
-    return PARSE_FALLBACK;
+    return buildUnknownIntent(message);
   }
 
   const rawText = textBlock.text;
@@ -96,11 +151,15 @@ export async function parseIntent(message: string): Promise<ParsedIntent> {
   try {
     parsed = JSON.parse(jsonText);
   } catch {
-    return PARSE_FALLBACK;
+    return buildUnknownIntent(message);
   }
 
   if (!isParsedIntent(parsed)) {
-    return PARSE_FALLBACK;
+    return buildUnknownIntent(message);
+  }
+
+  if (parsed.action === "unknown") {
+    return buildUnknownIntent(message, parsed);
   }
 
   return parsed;
