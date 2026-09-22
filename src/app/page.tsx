@@ -9,7 +9,8 @@ import {
 } from "@solana/web3.js";
 import { useEffect, useState } from "react";
 
-const SOLANA_RPC = "https://api.mainnet-beta.solana.com";
+const SOLANA_RPC =
+  process.env.NEXT_PUBLIC_SOLANA_RPC || "https://api.mainnet-beta.solana.com";
 
 function truncateAddress(address: string) {
   return `${address.slice(0, 4)}...${address.slice(-4)}`;
@@ -17,32 +18,36 @@ function truncateAddress(address: string) {
 
 export default function Home() {
   const { address, isConnected } = useAppKitAccount({ namespace: "solana" });
-  const [balance, setBalance] = useState<number | null>(null);
-  const [balanceError, setBalanceError] = useState(false);
+  const [balanceState, setBalanceState] = useState<{
+    address: string;
+    value: number | null;
+    hasError: boolean;
+  } | null>(null);
+  const currentBalanceState =
+    balanceState?.address === address ? balanceState : null;
+  const balance = currentBalanceState?.value ?? null;
+  const balanceError = currentBalanceState?.hasError ?? false;
 
   useEffect(() => {
-    if (!address) {
-      setBalance(null);
-      setBalanceError(false);
-      return;
-    }
+    if (!address) return;
 
     const connection = new Connection(SOLANA_RPC);
     let cancelled = false;
-
-    setBalance(null);
-    setBalanceError(false);
 
     connection
       .getBalance(new PublicKey(address))
       .then((lamports) => {
         if (!cancelled) {
-          setBalance(lamports / LAMPORTS_PER_SOL);
+          setBalanceState({
+            address,
+            value: lamports / LAMPORTS_PER_SOL,
+            hasError: false,
+          });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setBalanceError(true);
+          setBalanceState({ address, value: null, hasError: true });
         }
       });
 
