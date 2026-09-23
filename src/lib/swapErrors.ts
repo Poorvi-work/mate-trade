@@ -40,16 +40,14 @@ const SWAP_CONFIRM_THRESHOLDS: Record<string, number> = {
   JITOSOL: 0.015,
 };
 
+const DEFAULT_CONFIRM_THRESHOLD = 1000;
+
 export function requiresSwapConfirmation(
   inputToken: string,
   inputAmount: number,
 ): boolean {
-  const symbol = inputToken.toUpperCase();
-  const threshold = SWAP_CONFIRM_THRESHOLDS[symbol];
-
-  if (threshold === undefined) {
-    return true;
-  }
+  const threshold =
+    SWAP_CONFIRM_THRESHOLDS[inputToken] ?? DEFAULT_CONFIRM_THRESHOLD;
 
   return inputAmount > threshold;
 }
